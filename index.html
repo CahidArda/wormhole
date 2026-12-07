@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050507">
+<title>Wormhole</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;1,400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#ece5d6; --muted:#8d8475; --line:rgba(236,229,214,.22); --a:#8fbcdc; --b:#dba45c; --red:#c2553a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#050507; color:var(--ink); overflow:hidden; overscroll-behavior:none; }
+  canvas#sky { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; display:block; touch-action:none; cursor:grab; }
+  canvas#sky:active { cursor:grabbing; }
+  .top { position:fixed; left:0; right:0; top:0; padding:calc(14px + env(safe-area-inset-top)) 18px 40px; pointer-events:none; background:linear-gradient(rgba(4,4,6,.78),rgba(4,4,6,.45) 60%,rgba(4,4,6,0)); }
+  h1 { margin:0; font:500 30px/1 "EB Garamond",Georgia,serif; letter-spacing:.06em; }
+  .mono { font:400 10px/1.5 "JetBrains Mono",ui-monospace,monospace; letter-spacing:.14em; text-transform:uppercase; color:#b3a998; }
+  .sub { margin-top:6px; }
+  #hint { margin-top:2px; transition:opacity .8s; }
+  .bottom { position:fixed; left:0; right:0; bottom:0; padding:60px 14px calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(rgba(4,4,6,0),rgba(4,4,6,.55) 35%,rgba(4,4,6,.85)); display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+  .info { display:flex; gap:12px; align-items:flex-end; }
+  .card { pointer-events:auto; border:1px solid var(--line); background:rgba(6,6,9,.62); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  #diagWrap { width:92px; flex:none; padding:5px 4px 3px; }
+  #diag { width:84px; height:140px; display:block; touch-action:none; cursor:ns-resize; }
+  .side { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+  #caption { pointer-events:none; font:italic 400 18px/1.3 "EB Garamond",Georgia,serif; text-shadow:0 1px 8px #000; min-height:47px; display:flex; align-items:flex-end; }
+  #readout { pointer-events:none; text-shadow:0 1px 6px #000; }
+  .btns { display:flex; gap:6px; }
+  .btns button { flex:1; }
+  .seg { display:flex; pointer-events:auto; }
+  .seg button { flex:1; border-right-width:0; }
+  .seg button:last-child { border-right-width:1px; }
+  .seg button.on { background:rgba(236,229,214,.14); border-color:var(--line); color:#fff; }
+  @media (min-width:700px) { .bottom { max-width:560px; } }
+  button { pointer-events:auto; font:400 10.5px/1 "JetBrains Mono",ui-monospace,monospace; letter-spacing:.07em; text-transform:uppercase; color:var(--ink); background:rgba(6,6,9,.62); border:1px solid var(--line); padding:12px 9px; white-space:nowrap; cursor:pointer; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  button.on { border-color:var(--ink); }
+  #arrow { position:fixed; left:0; top:0; pointer-events:none; opacity:0; transition:opacity .4s; display:flex; flex-direction:column; align-items:center; gap:4px; transform:translate(-50%,-50%); padding:10px; cursor:pointer; touch-action:manipulation; }
+  #arrow.live { pointer-events:auto; }
+  #arrow svg { display:block; filter:drop-shadow(0 1px 4px #000); }
+  #arrow .mono { color:var(--ink); text-shadow:0 1px 6px #000; white-space:nowrap; }
+  button#motion { display:none; }
+  #err { position:fixed; inset:0; display:none; align-items:center; justify-content:center; padding:30px; text-align:center; font:italic 20px/1.4 "EB Garamond",Georgia,serif; }
+  @media (min-width:700px) { h1 { font-size:38px; } #caption { font-size:22px; } .bottom { padding-left:22px; padding-right:22px; } .side { max-width:460px; } }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="top">
+  <h1>Wormhole</h1>
+  <div class="mono sub">Light paths traced through the throat</div>
+  <div class="mono" id="hint">Drag to look around</div>
+</div>
+<div class="bottom">
+  <div class="info">
+    <div class="card" id="diagWrap"><canvas id="diag"></canvas></div>
+    <div class="side">
+      <div id="caption"></div>
+      <div class="mono" id="readout"></div>
+    </div>
+  </div>
+  <div class="seg"><button data-mode="straight">Straight</button><button data-mode="orbit">Orbit</button><button data-mode="spiral">Spiral</button></div>
+  <div class="btns"><button id="fly">Play</button><button id="focus">Focus</button><button id="motion">Motion</button><button id="grid">Grid</button></div>
+</div>
+<div id="arrow"><svg id="chev" width="34" height="34" viewBox="0 0 34 34"><path d="M10 6 L24 17 L10 28" fill="none" stroke="#ece5d6" stroke-width="2.2" stroke-linecap="square"/><path d="M4 11 L12 17 L4 23" fill="none" stroke="#c2553a" stroke-width="2" stroke-linecap="square"/></svg><div class="mono" id="arrowLabel">Wormhole</div></div>
+<div id="err">This needs WebGL2. Try a recent Safari or Chrome.</div>
+
+<script>
+(() => {
+const B = 1;               // throat radius
+const LMAX = 12;           // diagram / flight range, in throat radii
+const N = 1024;            // lookup table resolution over the view angle
+const canvas = document.getElementById('sky');
+const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'high-performance' });
+if (!gl) { document.getElementById('err').style.display='flex'; return; }
+
+/* ---------------- Ray tracing table (CPU) ----------------
+   Ellis wormhole: ds² = -dt² + dl² + (b² + l²) dΩ².
+   By symmetry every light ray stays in a plane. For a camera at l = lc and a ray
+   leaving at angle a from the +l direction we integrate
+     dl/dλ = p,  dp/dλ = h² l / r⁴,  dφ/dλ = h / r²,   r² = b² + l², h = r_c sin a
+   until it escapes, and record which universe it ends in and the sky angle ψ it hits. */
+const table = new Float32Array(N * 4);
+function trace(lc) {
+  const b2 = B * B, rc = Math.sqrt(b2 + lc * lc);
+  const Lfar = Math.max(80, Math.abs(lc) * 3 + 40);
+  for (let i = 0; i < N; i++) {
+    const a = i / (N - 1) * Math.PI;
+    const h = rc * Math.sin(a), h2 = h * h;
+    let l = lc, p = Math.cos(a), phi = 0, n = 0;
+    while (Math.abs(l) < Lfar && n < 2500) {
+      const r2 = b2 + l * l, dt = 0.045 * Math.sqrt(r2);
+      const k1l = p, k1p = h2 * l / (r2 * r2), k1f = h / r2;
+      let lm = l + 0.5 * dt * k1l, rm = b2 + lm * lm;
+      const k2l = p + 0.5 * dt * k1p, k2p = h2 * lm / (rm * rm), k2f = h / rm;
+      lm = l + 0.5 * dt * k2l; rm = b2 + lm * lm;
+      const k3l = p + 0.5 * dt * k2p, k3p = h2 * lm / (rm * rm), k3f = h / rm;
+      const le = l + dt * k3l, re = b2 + le * le;
+      const k4l = p + dt * k3p, k4p = h2 * le / (re * re), k4f = h / re;
+      l += dt / 6 * (k1l + 2 * k2l + 2 * k3l + k4l);
+      p += dt / 6 * (k1p + 2 * k2p + 2 * k3p + k4p);
+      phi += dt / 6 * (k1f + 2 * k2f + 2 * k3f + k4f);
+      n++;
+    }
+    const r = Math.sqrt(b2 + l * l), s = l >= 0 ? 1 : -1;
+    table[i * 4] = phi + Math.atan2(h / r, p * s); // remaining straight-line sweep to infinity
+    table[i * 4 + 1] = s;
+  }
+}
+
+/* ---------------- WebGL ---------------- */
+const vs = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+const fs = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform vec3 uF, uR, uU; uniform float uTanF, uGrid, uPix;
+uniform sampler2D uTab; uniform float uRot;
+out vec4 o;
+const float PI = 3.14159265;
+
+float h13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float n3(vec3 p){
+  vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(mix(h13(i), h13(i+vec3(1,0,0)), f.x), mix(h13(i+vec3(0,1,0)), h13(i+vec3(1,1,0)), f.x), f.y),
+             mix(mix(h13(i+vec3(0,0,1)), h13(i+vec3(1,0,1)), f.x), mix(h13(i+vec3(0,1,1)), h13(i+vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * n3(p); p = p * 2.03 + 1.7; a *= .5; } return s; }
+
+// one layer of point stars; flux is conserved when lensing spreads a pixel over more sky
+vec3 stars(vec3 D, float sc, float dens, float fp, float gain, vec3 warm){
+  vec3 q = D * sc, c = floor(q);
+  float h = h13(c);
+  if (h < 1. - dens) return vec3(0);
+  vec3 j = vec3(h13(c + 11.1), h13(c + 23.7), h13(c + 37.3));
+  vec3 sp = normalize(c + .25 + .5 * j) * sc;
+  float r0 = uPix * .85, r = max(r0, fp * .8);
+  float d = length(q - sp) / (r * sc);
+  float flux = pow((h - (1. - dens)) / dens, 3.) * gain + .04;
+  vec3 tint = mix(vec3(.75, .85, 1.), warm, j.x * j.x);
+  return tint * flux * (r0 * r0) / (r * r) * exp(-d * d);
+}
+
+vec3 grid(vec3 D, float fp, vec3 col){
+  float lat = asin(clamp(D.y, -1., 1.)), lon = atan(D.x, D.z), st = PI / 12.;
+  float dl = abs(fract(lat / st + .5) - .5) * st;
+  float dn = abs(fract(lon / st + .5) - .5) * st * cos(lat);
+  float w = max(fp * 1.1, uPix * 1.1);
+  return col * (1. - smoothstep(0., w, min(dl, dn))) * .55;
+}
+
+vec2 tang(vec3 D, vec3 C, out float front){
+  vec3 t1 = normalize(cross(C, vec3(0, 1, 0))), t2 = cross(t1, C);
+  front = dot(D, C);
+  return vec2(dot(D, t1), dot(D, t2)) / max(front, 1e-4);
+}
+
+// ---- Universe A: home. Milky band, blue-violet nebula, a spiral galaxy right behind the throat
+vec3 skyA(vec3 D, float fp){
+  vec3 col = vec3(.0012, .0016, .0032);
+  vec3 Nb = normalize(vec3(.35, 1., .2));
+  float bb = dot(D, Nb), band = exp(-bb * bb * 16.);
+  float f = fbm(D * 3.2), dust = smoothstep(.42, .72, fbm(D * 7. + 3.));
+  col += band * (vec3(.11, .13, .20) * f * 1.3 + vec3(.30, .20, .12) * pow(f, 4.) * 3.) * (1. - .8 * dust * band);
+  col += vec3(.02, .07, .12) * smoothstep(.5, .9, fbm(D * 2.1 + 7.)) + vec3(.09, .02, .10) * smoothstep(.55, .92, fbm(D * 1.6 - 4.));
+  float fr; vec2 q = tang(D, normalize(vec3(.07, .045, -1.)), fr) / .13;
+  if (fr > 0.) {
+    float cs = cos(.6), sn = sin(.6); q = mat2(cs, -sn, sn, cs) * q; q.y /= .6;
+    float r = length(q), th = atan(q.y, q.x);
+    float arms = pow(.5 + .5 * cos(2. * (th - 2.4 * log(r + .06))), 3.) * (.7 + .6 * fbm(vec3(q * 6., 1.)));
+    float g = exp(-r * 2.3) * (.25 + 1.4 * arms) * smoothstep(2.6, 1., r);
+    col += g * mix(vec3(.35, .55, 1.), vec3(1., .8, .55), exp(-r * 3.)) * .9 + vec3(1., .85, .6) * exp(-r * r * 60.) * 2.5;
+  }
+  col += stars(D, 38., .10, fp, 7., vec3(1., .75, .5)) + stars(D, 105., .12, fp, 1.6, vec3(1., .8, .6));
+  return col + uGrid * grid(D, fp, vec3(.56, .74, .86));
+}
+
+// ---- Universe B: elsewhere. Amber nebula, a white-gold sun, a ringed giant just past the throat
+vec3 skyB(vec3 D, float fp){
+  vec3 col = vec3(.003, .0016, .0012);
+  vec3 S = normalize(vec3(.7, .25, -.65));
+  float f = fbm(D * 2.4 + 2.);
+  col += vec3(.22, .07, .02) * smoothstep(.45, .9, f) + vec3(.16, .12, .03) * smoothstep(.55, .95, fbm(D * 4.2 - 9.));
+  vec3 Nb = normalize(vec3(-.8, .4, .45)); float bb = dot(D, Nb);
+  col += exp(-bb * bb * 22.) * vec3(.20, .12, .07) * fbm(D * 5.);
+  float ds = length(D - S);
+  col += vec3(1., .9, .72) * (smoothstep(.022, .016, ds) * 30. + exp(-ds * 9.) * .35 + exp(-ds * 40.) * 1.2);
+  col += stars(D, 42., .09, fp, 6., vec3(1., .6, .35)) + stars(D, 110., .11, fp, 1.4, vec3(1., .7, .45));
+
+  vec3 P = normalize(vec3(.26, .10, 1.));
+  float fr; vec2 q0 = tang(D, P, fr) / tan(.15);
+  if (fr > 0.) {
+    float cs = cos(.38), sn = sin(.38); vec2 qr = mat2(cs, -sn, sn, cs) * q0;
+    vec2 e = vec2(qr.x, qr.y / .27); float rr = length(e);
+    float ringA = 0.; vec3 ringC = vec3(0);
+    if (rr > 1.32 && rr < 2.35) {
+      float t = (rr - 1.32) / 1.03;
+      ringA = (.45 + .45 * sin(rr * 70.) * sin(rr * 23.)) * smoothstep(0., .05, t) * smoothstep(1., .9, t);
+      ringA *= 1. - .85 * smoothstep(.02, 0., abs(rr - 1.95));        // a dark gap
+      ringC = mix(vec3(.85, .72, .55), vec3(.6, .45, .32), fract(sin(floor(rr * 40.)) * 43758.5)) * 1.1;
+    }
+    float pr = length(q0);
+    bool frontRing = qr.y < 0.;
+    if (!frontRing) col = mix(col, ringC, ringA);
+    if (pr < 1.) {
+      vec3 n = vec3(q0, sqrt(1. - pr * pr));
+      vec3 t1 = normalize(cross(P, vec3(0, 1, 0))), t2 = cross(t1, P);
+      vec3 L = normalize(vec3(dot(S, t1), dot(S, t2), -dot(S, P)));
+      vec3 nr = vec3(mat2(cs, -sn, sn, cs) * n.xy, n.z);
+      float lat = nr.y + .08 * fbm(nr * 4.);
+      vec3 base = mix(vec3(.80, .55, .30), vec3(.95, .85, .66), .5 + .5 * sin(lat * 26.));
+      base = mix(base, vec3(.55, .25, .12), smoothstep(.6, .9, .5 + .5 * sin(lat * 9. + 1.)) * .6);
+      float dif = max(dot(n, L), 0.);
+      // the ring's shadow on the planet, a thin dark band
+      float shade = 1. - .5 * smoothstep(.06, 0., abs(nr.y + .18));
+      col = base * (dif * 1.3 * shade + .015) + vec3(.9, .6, .35) * pow(1. - n.z, 4.) * dif * .6;
+    }
+    if (frontRing) col = mix(col, ringC, ringA);
+  }
+  return col + uGrid * grid(D, fp, vec3(.86, .64, .36));
+}
+
+void main(){
+  vec2 q = (gl_FragCoord.xy * 2. - uRes) / uRes.y;
+  vec3 d = normalize(uF + uTanF * (q.x * uR + q.y * uU));
+  float c = clamp(d.z, -1., 1.);           // +z is the camera's +l direction
+  float x = acos(c) / PI * ${N - 1}.;
+  int i0 = int(floor(x)); int i1 = min(i0 + 1, ${N - 1}); float fx = fract(x);
+  vec4 t0 = texelFetch(uTab, ivec2(i0, 0), 0), t1 = texelFetch(uTab, ivec2(i1, 0), 0);
+  float psi, side;
+  if (t0.y == t1.y) { psi = mix(t0.x, t1.x, fx); side = t0.y; }
+  else if (fx < .5) { psi = t0.x; side = t0.y; } else { psi = t1.x; side = t1.y; }
+  vec3 ep = d - c * vec3(0, 0, 1); float el = length(ep);
+  ep = el > 1e-6 ? ep / el : vec3(1, 0, 0);
+  vec3 D = cos(psi) * vec3(0, 0, 1) + sin(psi) * ep;   // where on the celestial sphere this pixel lands
+  float cr = cos(uRot), sr = sin(uRot);                 // orbiting = the skies turning around the throat
+  D = vec3(D.x * cr - D.z * sr, D.y, D.x * sr + D.z * cr);
+  float fp = min(max(length(dFdx(D)), length(dFdy(D))), .08);
+  vec3 col = side > 0. ? skyA(D, fp) : skyB(D, fp);
+  col = 1. - exp(-col * 1.7);
+  o = vec4(pow(col, vec3(.4545)), 1.);
+}`;
+
+function sh(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {}; ['uRes','uF','uR','uU','uTanF','uGrid','uPix','uTab','uRot'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, N, 1, 0, gl.RGBA, gl.FLOAT, null);
+gl.uniform1i(U.uTab, 0);
+
+/* ---------------- State ---------------- */
+const params = new URLSearchParams(location.search);
+let lc = params.has('l') ? Math.max(-LMAX, Math.min(LMAX, +params.get('l'))) : 9;
+let yaw = 0, pitch = 0, touched = false, gridOn = params.get('grid') === '1';
+let flying = !params.has('l'), flyDir = -1, flyDelay = 1.4;
+let mode = ['straight','orbit','spiral'].includes(params.get('mode')) ? params.get('mode') : 'straight';
+let theta = 0, focusOn = params.get('focus') === '1', orbitTarget = null, drawnTheta = 0;
+if (params.has('mode')) flying = true;
+let tracedFor = NaN, quality = Math.min(window.devicePixelRatio || 1, 1.6);
+const FOVY = 72 * Math.PI / 180, tanF = Math.tan(FOVY / 2);
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  canvas.width = Math.round(w * quality); canvas.height = Math.round(h * quality);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  drawDiag();
+}
+addEventListener('resize', resize);
+
+/* look around */
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.clientY }; canvas.setPointerCapture(e.pointerId); stopIntro(); if (focusOn) { focusOn = false; syncButtons(); } });
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const k = 2 * tanF / innerHeight * 0.9;
+  if (motionOn) { yawOff -= (e.clientX - drag.x) * k; }   // with sensors on, dragging only turns you
+  else {
+    yaw -= (e.clientX - drag.x) * k; pitch += (e.clientY - drag.y) * k;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch));
+  }
+  drag = { x:e.clientX, y:e.clientY };
+});
+const endDrag = () => drag = null;
+canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+function stopIntro() { if (!touched) { touched = true; document.getElementById('hint').style.opacity = 0; } }
+
+/* buttons */
+const flyBtn = document.getElementById('fly'), gridBtn = document.getElementById('grid');
+function play() {
+  if (mode !== 'orbit') {   // at the end of the road, head back the other way
+    const uEnd = Math.asinh(LMAX * 0.92 / B), u = Math.asinh(lc / B);
+    if (Math.abs(u) > uEnd - 0.05) flyDir = u > 0 ? -1 : 1;
+    else if (mode === 'straight') flyDir = lc > 0 ? -1 : 1;
+  }
+  flying = true; flyDelay = 0;
+}
+flyBtn.onclick = () => { if (flying) flying = false; else play(); syncButtons(); };
+document.querySelectorAll('.seg button').forEach(bt => bt.onclick = () => {
+  mode = bt.dataset.mode; stopIntro();
+  orbitTarget = mode === 'orbit' && Math.abs(lc) > 8 ? Math.sign(lc || 1) * 4 : null;   // glide in close enough to see it
+  if (mode === 'spiral') flyDir = lc > 0 ? -1 : 1;
+  play(); syncButtons();
+});
+const focusBtn = document.getElementById('focus');
+focusBtn.onclick = () => {
+  focusOn = !focusOn; stopIntro();
+  if (focusOn && motionOn) { motionOn = false; handBack(); }
+  syncButtons();
+};
+gridBtn.onclick = () => { gridOn = !gridOn; syncButtons(); };
+
+/* ---------------- Phone orientation ---------------- */
+let motionOn = false, devQ = null, smQ = null, yawOff = 0, needCal = false;
+const motionBtn = document.getElementById('motion');
+const canMotion = 'DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches;
+if (canMotion) {
+  motionBtn.style.display = 'block';
+  document.getElementById('hint').textContent = 'Drag, or tap Motion and move your phone';
+}
+const qmul = (a, b) => [
+  a[0]*b[3] + a[3]*b[0] + a[1]*b[2] - a[2]*b[1],
+  a[1]*b[3] + a[3]*b[1] + a[2]*b[0] - a[0]*b[2],
+  a[2]*b[3] + a[3]*b[2] + a[0]*b[1] - a[1]*b[0],
+  a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2]];
+function qrot(q, v) {
+  const [x, y, z, w] = q;
+  const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
+}
+// device angles -> camera quaternion (Y up, camera looks down -Z), as in three.js DeviceOrientationControls
+function devToQuat(al, be, ga, orient) {
+  const x = be / 2, y = al / 2, z = -ga / 2;
+  const c1 = Math.cos(x), c2 = Math.cos(y), c3 = Math.cos(z), s1 = Math.sin(x), s2 = Math.sin(y), s3 = Math.sin(z);
+  let q = [s1*c2*c3 + c1*s2*s3, c1*s2*c3 - s1*c2*s3, c1*c2*s3 - s1*s2*c3, c1*c2*c3 + s1*s2*s3];
+  q = qmul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);
+  return qmul(q, [0, 0, Math.sin(-orient / 2), Math.cos(-orient / 2)]);
+}
+const rotYaw = (v, t) => [v[0] * Math.cos(t) - v[2] * Math.sin(t), v[1], v[0] * Math.sin(t) + v[2] * Math.cos(t)];
+addEventListener('deviceorientation', e => {
+  if (!motionOn || e.alpha == null) return;
+  const d = Math.PI / 180;
+  const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * d;
+  devQ = devToQuat(e.alpha * d, e.beta * d, e.gamma * d, orient);
+});
+motionBtn.onclick = async () => {
+  if (motionOn) {
+    // hand the current view back to touch control without a jump
+    motionOn = false; handBack();
+    syncButtons(); return;
+  }
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+    }
+  } catch (err) { return; }
+  motionOn = true; focusOn = false; needCal = true; devQ = null; smQ = null; stopIntro(); syncButtons();
+};
+let camF = null;   // world-frame view direction
+function handBack() { if (camF) { yaw = Math.atan2(camF[0], -camF[2]); pitch = Math.asin(Math.max(-1, Math.min(1, camF[1]))); } }
+
+function syncButtons() {
+  motionBtn.classList.toggle('on', motionOn);
+  flyBtn.textContent = flying ? 'Pause' : 'Play';
+  focusBtn.classList.toggle('on', focusOn);
+  document.querySelectorAll('.seg button').forEach(bt => bt.classList.toggle('on', bt.dataset.mode === mode));
+  gridBtn.classList.toggle('on', gridOn);
+}
+
+/* ---------------- Embedding diagram: the throat as a funnel, also the scrubber ---------------- */
+const dg = document.getElementById('diag'), dctx = dg.getContext('2d');
+const ZM = B * Math.asinh(LMAX / B);
+function diagGeom() {
+  const W = dg.clientWidth, H = dg.clientHeight;
+  const top = 16, bot = H - 16, cx = W / 2;
+  const yOf = z => top + (ZM - z) / (2 * ZM) * (bot - top);
+  const rmax = Math.cosh(ZM / B) * B;
+  const wOf = z => 6 + (W / 2 - 10) * Math.sqrt((B * Math.cosh(z / B) - B) / (rmax - B));
+  return { W, H, top, bot, cx, yOf, wOf };
+}
+function drawDiag() {
+  const dpr = window.devicePixelRatio || 1;
+  const Wc = dg.clientWidth, Hc = dg.clientHeight;
+  if (dg.width !== Math.round(Wc * dpr)) { dg.width = Math.round(Wc * dpr); dg.height = Math.round(Hc * dpr); }
+  const c = dctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, Wc, Hc);
+  const g = diagGeom();
+  const zc = B * Math.asinh(lc / B);
+  // rings (back halves first, faint)
+  c.lineWidth = 1;
+  for (let k = -4; k <= 4; k++) {
+    const z = k / 4 * ZM * 0.92, y = g.yOf(z), w = g.wOf(z);
+    c.strokeStyle = k > 0 ? 'rgba(143,188,220,.35)' : k < 0 ? 'rgba(219,164,92,.35)' : 'rgba(236,229,214,.6)';
+    c.beginPath(); c.ellipse(g.cx, y, w, w * 0.22, 0, Math.PI, 2 * Math.PI); c.stroke();
+    c.beginPath(); c.ellipse(g.cx, y, w, w * 0.22, 0, 0, Math.PI); c.stroke();
+  }
+  // profile
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const z = ZM - i / 80 * 2 * ZM, x = g.cx + s * g.wOf(z), y = g.yOf(z);
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.strokeStyle = 'rgba(236,229,214,.85)'; c.lineWidth = 1.2; c.stroke();
+  }
+  // labels
+  c.font = '9px "JetBrains Mono", monospace'; c.textAlign = 'center'; c.fillStyle = '#8fbcdc';
+  c.fillText('HERE', g.cx, 10); c.fillStyle = '#dba45c'; c.fillText('THERE', g.cx, g.H - 3);
+  // traveller: rides round its ring at the orbit angle (front of the ring = facing you)
+  const wz = g.wOf(zc), yz = g.yOf(zc);
+  if (theta !== 0) {
+    c.beginPath(); c.ellipse(g.cx, yz, wz, wz * 0.22, 0, 0, 2 * Math.PI);
+    c.strokeStyle = 'rgba(194,85,58,.75)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]);
+  }
+  const dx = g.cx + wz * Math.sin(theta), dy = yz + wz * 0.22 * Math.cos(theta);
+  const behind = Math.cos(theta) < 0;
+  c.globalAlpha = behind ? 0.45 : 1;
+  c.beginPath(); c.arc(dx, dy, behind ? 3.5 : 4.5, 0, 2 * Math.PI); c.fillStyle = '#c2553a'; c.fill();
+  c.lineWidth = 1.5; c.strokeStyle = '#ece5d6'; c.stroke();
+  c.globalAlpha = 1;
+}
+let ddrag = false;
+function diagSet(e) {
+  const g = diagGeom(), r = dg.getBoundingClientRect();
+  const y = Math.max(g.top, Math.min(g.bot, e.clientY - r.top));
+  const z = ZM - (y - g.top) / (g.bot - g.top) * 2 * ZM;
+  lc = B * Math.sinh(z / B);
+  if (Math.abs(lc) < 0.04) lc = 0;
+}
+dg.addEventListener('pointerdown', e => { ddrag = true; orbitTarget = null; dg.setPointerCapture(e.pointerId); if (mode !== 'orbit') flying = false; stopIntro(); diagSet(e); syncButtons(); });
+dg.addEventListener('pointermove', e => { if (ddrag) diagSet(e); });
+dg.addEventListener('pointerup', () => { ddrag = false; syncButtons(); });
+dg.addEventListener('pointercancel', () => ddrag = false);
+
+/* ---------------- Words ---------------- */
+const capEl = document.getElementById('caption'), roEl = document.getElementById('readout');
+let lastCap = '';
+function caption() {
+  const a = Math.abs(lc);
+  let t;
+  if (lc > 5) t = 'Ahead, a disc of another universe, seen through the throat.';
+  else if (lc > 1.2) t = 'The rings around it are your own sky, bent all the way around.';
+  else if (a <= 1.2) t = 'In the throat. Half of what you see is home, half is elsewhere.';
+  else if (lc > -5) t = 'Through. Look back: home is the disc now.';
+  else t = 'A different sky. The way home is behind you.';
+  if (t !== lastCap) { capEl.textContent = t; lastCap = t; }
+  roEl.textContent = (lc >= 0 ? 'Here' : 'There') + ' · ' + a.toFixed(1) + ' throat radii out';
+}
+
+/* ---------------- Where to look: an edge arrow when the throat is off screen ---------------- */
+const arrowEl = document.getElementById('arrow'), chevEl = document.getElementById('chev'), arrowLbl = document.getElementById('arrowLabel');
+let arrowShown = false, arrowText = '';
+// tapping the arrow swings the view onto the throat and keeps it there
+arrowEl.addEventListener('click', () => { focusOn = true; if (motionOn) { motionOn = false; handBack(); } stopIntro(); syncButtons(); });
+function pointer(f, r, u) {
+  const W = innerWidth, H = innerHeight, aspect = W / H;
+  const T = lc >= 0 ? [0, 0, -1] : [0, 0, 1];          // the throat is always along the l axis
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const x = dot(T, r), y = dot(T, u), z = dot(T, f);
+  const rad = Math.asin(Math.min(1, B / Math.sqrt(B * B + lc * lc)));  // apparent radius of the throat
+  const ang = Math.acos(Math.max(-1, Math.min(1, z)));
+  // visible if any of the disc is in the view cone (cheap test on the inscribed cone, generous)
+  const visible = Math.abs(lc) < 0.9 || ang - rad < Math.atan(tanF) * 0.92;
+  const show = !visible;
+  if (show !== arrowShown) { arrowEl.style.opacity = show ? 1 : 0; arrowEl.classList.toggle('live', show); arrowShown = show; }
+  if (!show) return;
+  let dx = x, dy = -y; const m = Math.hypot(dx, dy);
+  if (m < 1e-3) { dx = 1; dy = 0; } else { dx /= m; dy /= m; }
+  // keep the arrow clear of the title and the controls
+  const top = 120, bot = H - 270, left = 34, right = W - 34;
+  const cx = (left + right) / 2, cy = (top + bot) / 2, hw = (right - left) / 2, hh = Math.max(40, (bot - top) / 2);
+  const t = Math.min(dx ? hw / Math.abs(dx) : 1e9, dy ? hh / Math.abs(dy) : 1e9);
+  const half = arrowEl.offsetWidth / 2 + 8;   // keep the label on screen
+  arrowEl.style.left = Math.max(half, Math.min(W - half, cx + dx * t)) + 'px'; arrowEl.style.top = (cy + dy * t) + 'px';
+  chevEl.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+  const txt = z < -0.6 ? 'Wormhole behind you' : 'Wormhole';
+  if (txt !== arrowText) { arrowLbl.textContent = txt; arrowText = txt; }
+}
+
+/* ---------------- Loop ---------------- */
+let last = performance.now(), slow = 0, frames = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (flying) {
+    if (flyDelay > 0) flyDelay -= dt;
+    else {
+      // radial motion at a constant rate in u = asinh(l/b): quick far out, slow through the throat
+      if (mode === 'orbit' && orbitTarget !== null) {
+        // ease toward the orbit radius at the usual flight speed, slowing as it arrives
+        const u = Math.asinh(lc / B), ut = Math.asinh(orbitTarget / B), du = ut - u;
+        const step = Math.sign(du) * Math.min(Math.abs(du), Math.max(0.05, Math.min(0.42, Math.abs(du) * 1.5)) * dt);
+        lc = B * Math.sinh(u + step);
+        if (Math.abs(du) < 1e-3) { lc = orbitTarget; orbitTarget = null; }
+      }
+      if (mode !== 'orbit') {
+        let u = Math.asinh(lc / B) + flyDir * (mode === 'spiral' ? 0.2 : 0.42) * dt;
+        const uEnd = Math.asinh(LMAX * 0.92 / B);
+        if (Math.abs(u) >= uEnd && Math.sign(u) === flyDir) { u = flyDir * uEnd; flying = false; syncButtons(); }
+        lc = B * Math.sinh(u);
+      }
+      // sideways motion: a full circle in about 25 s (orbit) or 11 s (spiral)
+      if (mode !== 'straight') { const dth = (mode === 'orbit' ? 0.25 : 0.55) * dt; theta += dth; if (focusOn) yaw += dth; }  // focus turns with you, no lag
+    }
+  }
+  if (!touched && !focusOn && theta === 0) yaw = 0.16 * Math.sin(now / 1000 * 0.22);
+  if (focusOn) {
+    // ease the view onto the throat; crossing it, the camera turns round to keep watching
+    let ty = theta + (lc >= 0 ? 0 : Math.PI);
+    ty = yaw + Math.atan2(Math.sin(ty - yaw), Math.cos(ty - yaw));
+    const k = 1 - Math.exp(-dt * 3.2);
+    yaw += (ty - yaw) * k; pitch += (0 - pitch) * k;
+  }
+
+  if (lc !== tracedFor) {
+    trace(lc); tracedFor = lc;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 1, gl.RGBA, gl.FLOAT, table);
+    drawDiag(); caption(); drawnTheta = theta;
+  }
+  if (theta !== drawnTheta) { drawDiag(); drawnTheta = theta; }
+  let f, r, u;
+  if (motionOn && devQ) {
+    // smooth sensor jitter: normalised lerp toward the latest reading
+    if (!smQ) smQ = devQ.slice();
+    else {
+      const s = (smQ[0]*devQ[0] + smQ[1]*devQ[1] + smQ[2]*devQ[2] + smQ[3]*devQ[3]) < 0 ? -1 : 1;
+      for (let i = 0; i < 4; i++) smQ[i] += (s * devQ[i] - smQ[i]) * 0.35;
+      const n = Math.hypot(...smQ); for (let i = 0; i < 4; i++) smQ[i] /= n;
+    }
+    if (needCal) {  // keep looking where you were looking when Motion was switched on
+      const f0 = qrot(smQ, [0, 0, -1]);
+      yawOff = yaw - Math.atan2(f0[0], -f0[2]); needCal = false;
+    }
+    f = rotYaw(qrot(smQ, [0, 0, -1]), yawOff); u = rotYaw(qrot(smQ, [0, 1, 0]), yawOff); r = rotYaw(qrot(smQ, [1, 0, 0]), yawOff);
+  } else {
+    const cp = Math.cos(pitch);
+    f = [Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
+    r = [-f[2], 0, f[0]]; const rl = Math.hypot(r[0], r[2]) || 1; r = [r[0] / rl, 0, r[2] / rl];
+    u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  }
+  camF = f;
+  // world frame -> the frame the tracer uses, where the camera sits on the +z axis
+  f = rotYaw(f, -theta); r = rotYaw(r, -theta); u = rotYaw(u, -theta);
+  pointer(f, r, u);
+  gl.uniform1f(U.uRot, theta);
+  gl.uniform2f(U.uRes, canvas.width, canvas.height);
+  gl.uniform3fv(U.uF, f); gl.uniform3fv(U.uR, r); gl.uniform3fv(U.uU, u);
+  gl.uniform1f(U.uTanF, tanF); gl.uniform1f(U.uGrid, gridOn ? 1 : 0);
+  gl.uniform1f(U.uPix, 2 * tanF / canvas.height);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // keep it smooth on phones: drop resolution if frames run long
+  frames++; if (dt > 0.034) slow++;
+  if (frames >= 60) { if (slow > 20 && quality > 0.7) { quality = Math.max(0.7, quality * 0.8); resize(); } frames = 0; slow = 0; }
+  requestAnimationFrame(frame);
+}
+resize(); syncButtons(); caption();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
