@@ -353,6 +353,7 @@ document.querySelectorAll('.seg button').forEach(bt => bt.onclick = () => {
   mode = bt.dataset.mode; stopIntro();
   orbitTarget = mode === 'orbit' && Math.abs(lc) > 8 ? Math.sign(lc || 1) * 4 : null;   // glide in close enough to see it
   if (mode === 'spiral') flyDir = lc > 0 ? -1 : 1;
+  focusOn = true; if (motionOn) { motionOn = false; handBack(); }   // picking a path faces you to the throat
   play(); syncButtons();
 });
 const focusBtn = document.getElementById('focus');
