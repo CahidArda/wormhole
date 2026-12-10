@@ -304,11 +304,11 @@ gl.uniform1i(U.uTab, 0);
 
 /* ---------------- State ---------------- */
 const params = new URLSearchParams(location.search);
-let lc = params.has('l') ? Math.max(-LMAX, Math.min(LMAX, +params.get('l'))) : 9;
+let mode = ['straight','orbit','spiral'].includes(params.get('mode')) ? params.get('mode') : 'orbit';   // opens orbiting the throat
+let lc = params.has('l') ? Math.max(-LMAX, Math.min(LMAX, +params.get('l'))) : mode === 'orbit' ? 4 : 9;
 let yaw = 0, pitch = 0, touched = false, gridOn = params.get('grid') === '1';
 let flying = !params.has('l'), flyDir = -1, flyDelay = 1.4;
-let mode = ['straight','orbit','spiral'].includes(params.get('mode')) ? params.get('mode') : 'straight';
-let theta = 0, focusOn = params.get('focus') === '1', orbitTarget = null, drawnTheta = 0;
+let theta = 0, focusOn = params.has('focus') ? params.get('focus') === '1' : mode !== 'straight', orbitTarget = null, drawnTheta = 0;
 if (params.has('mode')) flying = true;
 let tracedFor = NaN, quality = Math.min(window.devicePixelRatio || 1, 1.6);
 const FOVY = 72 * Math.PI / 180, tanF = Math.tan(FOVY / 2);
