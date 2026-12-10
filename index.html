@@ -111,6 +111,7 @@ gtag("config", "G-JEFFYQNEL0");
 (() => {
 const B = 1;               // throat radius
 const LMAX = 12;           // diagram / flight range, in throat radii
+const ORBIT_L = 5.5;       // orbit distance, in throat radii
 const N = 1024;            // lookup table resolution over the view angle
 const canvas = document.getElementById('sky');
 const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'high-performance' });
@@ -305,7 +306,7 @@ gl.uniform1i(U.uTab, 0);
 /* ---------------- State ---------------- */
 const params = new URLSearchParams(location.search);
 let mode = ['straight','orbit','spiral'].includes(params.get('mode')) ? params.get('mode') : 'orbit';   // opens orbiting the throat
-let lc = params.has('l') ? Math.max(-LMAX, Math.min(LMAX, +params.get('l'))) : mode === 'orbit' ? 4 : 9;
+let lc = params.has('l') ? Math.max(-LMAX, Math.min(LMAX, +params.get('l'))) : mode === 'orbit' ? ORBIT_L : 9;
 let yaw = 0, pitch = 0, touched = false, gridOn = params.get('grid') === '1';
 let flying = !params.has('l'), flyDir = -1, flyDelay = 1.4;
 let theta = 0, focusOn = params.has('focus') ? params.get('focus') === '1' : mode !== 'straight', orbitTarget = null, drawnTheta = 0;
@@ -351,7 +352,7 @@ function play() {
 flyBtn.onclick = () => { if (flying) flying = false; else play(); syncButtons(); };
 document.querySelectorAll('.seg button').forEach(bt => bt.onclick = () => {
   mode = bt.dataset.mode; stopIntro();
-  orbitTarget = mode === 'orbit' && Math.abs(lc) > 8 ? Math.sign(lc || 1) * 4 : null;   // glide in close enough to see it
+  orbitTarget = mode === 'orbit' && Math.abs(lc) > 8 ? Math.sign(lc || 1) * ORBIT_L : null;   // glide in close enough to see it
   if (mode === 'spiral') flyDir = lc > 0 ? -1 : 1;
   focusOn = true; if (motionOn) { motionOn = false; handBack(); }   // picking a path faces you to the throat
   play(); syncButtons();
