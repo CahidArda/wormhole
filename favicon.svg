@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The throat seen head on: our sky bent into a pale ring around the other universe's amber disc. -->
+  <defs>
+    <radialGradient id="disc" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7a5a32"/>
+      <stop offset=".75" stop-color="#3d2a17"/>
+      <stop offset="1" stop-color="#dba45c"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#050507"/>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#ece5d6" stroke-opacity=".28" stroke-width="5"/>
+  <circle cx="32" cy="32" r="17" fill="none" stroke="#ece5d6" stroke-opacity=".75" stroke-width="2"/>
+  <circle cx="32" cy="32" r="11.5" fill="url(#disc)"/>
+  <circle cx="36" cy="29" r="1.6" fill="#ece5d6"/>
+</svg>
