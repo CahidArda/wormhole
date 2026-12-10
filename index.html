@@ -42,6 +42,20 @@
   button#motion { display:none; }
   #err { position:fixed; inset:0; display:none; align-items:center; justify-content:center; padding:30px; text-align:center; font:italic 20px/1.4 "EB Garamond",Georgia,serif; }
   @media (min-width:700px) { h1 { font-size:38px; } #caption { font-size:22px; } .bottom { padding-left:22px; padding-right:22px; } .side { max-width:460px; } }
+  #infoBtn { position:fixed; top:calc(14px + env(safe-area-inset-top)); right:14px; width:38px; height:38px; padding:0; font:italic 500 21px/1 "EB Garamond",Georgia,serif; letter-spacing:0; text-transform:none; z-index:5; }
+  #about { position:fixed; inset:0; z-index:10; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(3,3,5,.6); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
+  #about.open { display:flex; }
+  #about .card { position:relative; width:100%; max-width:400px; max-height:100%; overflow:auto; padding:22px 22px 20px; background:rgba(8,8,11,.92); }
+  #about h2 { margin:0 0 10px; font:500 26px/1 "EB Garamond",Georgia,serif; letter-spacing:.06em; }
+  #about p { margin:0 0 14px; font:400 17px/1.35 "EB Garamond",Georgia,serif; color:var(--ink); }
+  #about .mono { margin:0 0 6px; }
+  #about ol { margin:0 0 18px; padding:0 0 0 20px; font:400 16px/1.35 "EB Garamond",Georgia,serif; }
+  #about li { margin-bottom:4px; }
+  #about li::marker { font:400 11px "JetBrains Mono",ui-monospace,monospace; color:var(--red); }
+  #about .links { display:flex; gap:6px; }
+  #about .links a { flex:1; text-align:center; font:400 10.5px/1 "JetBrains Mono",ui-monospace,monospace; letter-spacing:.07em; text-transform:uppercase; color:var(--ink); text-decoration:none; border:1px solid var(--line); padding:12px 9px; }
+  #about .links a:hover, #about .links a:focus-visible { border-color:var(--ink); }
+  #aboutClose { position:absolute; top:10px; right:10px; width:32px; height:32px; padding:0; font-size:16px; border-color:transparent; background:none; }
 </style>
 </head>
 <body>
@@ -63,6 +77,21 @@
   <div class="btns"><button id="fly">Play</button><button id="focus">Focus</button><button id="motion">Motion</button><button id="grid">Grid</button></div>
 </div>
 <div id="arrow"><svg id="chev" width="34" height="34" viewBox="0 0 34 34"><path d="M10 6 L24 17 L10 28" fill="none" stroke="#ece5d6" stroke-width="2.2" stroke-linecap="square"/><path d="M4 11 L12 17 L4 23" fill="none" stroke="#c2553a" stroke-width="2" stroke-linecap="square"/></svg><div class="mono" id="arrowLabel">Wormhole</div></div>
+<button id="infoBtn" aria-label="About this page" aria-haspopup="dialog">i</button>
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="card">
+    <button id="aboutClose" aria-label="Close">&#x2715;</button>
+    <h2 id="aboutTitle">Wormhole</h2>
+    <p>Every pixel&rsquo;s light is traced through an Ellis wormhole, the kind in <i>Interstellar</i>. The rings, the doubled stars and the other universe in the throat all come from the bent light, not painted effects.</p>
+    <div class="mono">On a phone</div>
+    <ol>
+      <li>Tap <b>Motion</b> and allow motion access.</li>
+      <li>Hold the phone up like a window and turn around to look.</li>
+      <li>Drag sideways to turn without moving. Tap <b>Focus</b> to face the throat again.</li>
+    </ol>
+    <div class="links"><a href="https://github.com/CahidArda/wormhole" target="_blank" rel="noopener">GitHub</a><a href="https://cahidarda.com" target="_blank" rel="noopener">Blog</a></div>
+  </div>
+</div>
 <div id="err">This needs WebGL2. Try a recent Safari or Chrome.</div>
 
 <script>
@@ -567,6 +596,15 @@ function frame(now) {
 resize(); syncButtons(); caption();
 requestAnimationFrame(frame);
 })();
+
+/* about */
+const aboutEl = document.getElementById('about'), infoBtn = document.getElementById('infoBtn');
+const setAbout = open => { aboutEl.classList.toggle('open', open); (open ? document.getElementById('aboutClose') : infoBtn).focus(); };
+infoBtn.onclick = () => setAbout(true);
+document.getElementById('aboutClose').onclick = () => setAbout(false);
+aboutEl.addEventListener('click', e => { if (e.target === aboutEl) setAbout(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && aboutEl.classList.contains('open')) setAbout(false); });
+if (new URLSearchParams(location.search).get('about') === '1') setAbout(true);
 </script>
 </body>
 </html>
