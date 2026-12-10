@@ -32,7 +32,7 @@
   .seg button { flex:1; border-right-width:0; }
   .seg button:last-child { border-right-width:1px; }
   .seg button.on { background:rgba(236,229,214,.14); border-color:var(--line); color:#fff; }
-  @media (min-width:700px) { .bottom { max-width:560px; } }
+  @media (min-width:700px) { .bottom > * { max-width:516px; } }
   button { pointer-events:auto; font:400 10.5px/1 "JetBrains Mono",ui-monospace,monospace; letter-spacing:.07em; text-transform:uppercase; color:var(--ink); background:rgba(6,6,9,.62); border:1px solid var(--line); padding:12px 9px; white-space:nowrap; cursor:pointer; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
   button.on { border-color:var(--ink); }
   #arrow { position:fixed; left:0; top:0; pointer-events:none; opacity:0; transition:opacity .4s; display:flex; flex-direction:column; align-items:center; gap:4px; transform:translate(-50%,-50%); padding:10px; cursor:pointer; touch-action:manipulation; }
@@ -442,11 +442,15 @@ function drawDiag() {
     }
     c.strokeStyle = 'rgba(236,229,214,.85)'; c.lineWidth = 1.2; c.stroke();
   }
-  // labels
-  c.font = '9px "JetBrains Mono", monospace'; c.textAlign = 'center'; c.fillStyle = '#8fbcdc';
-  c.fillText('HERE', g.cx, 10); c.fillStyle = '#dba45c'; c.fillText('THERE', g.cx, g.H - 3);
   // traveller: rides round its ring at the orbit angle (front of the ring = facing you)
   const wz = g.wOf(zc), yz = g.yOf(zc);
+  // labels, faded out while the traveller sits on them
+  const ty = yz + wz * 0.22 * Math.cos(theta), tx = g.cx + wz * Math.sin(theta);
+  const clear = (x, y) => Math.max(0, Math.min(1, (Math.hypot((tx - x) / 2.2, ty - y) - 6) / 8));
+  c.font = '9px "JetBrains Mono", monospace'; c.textAlign = 'center';
+  c.globalAlpha = clear(g.cx, 7); c.fillStyle = '#8fbcdc'; c.fillText('HERE', g.cx, 10);
+  c.globalAlpha = clear(g.cx, g.H - 6); c.fillStyle = '#dba45c'; c.fillText('THERE', g.cx, g.H - 3);
+  c.globalAlpha = 1;
   if (theta !== 0) {
     c.beginPath(); c.ellipse(g.cx, yz, wz, wz * 0.22, 0, 0, 2 * Math.PI);
     c.strokeStyle = 'rgba(194,85,58,.75)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]);
